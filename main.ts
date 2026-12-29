@@ -1,14 +1,14 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
 
-// For each input line, report how many CSV fields it holds under the
-// brief's scanner: a comma counts only while outside a double-quoted
-// section; a double-quote toggles the section, except that inside a
-// section a doubled double-quote consumes both and leaves the section
-// on. Only the bytes 0x22 (") and 0x2C (,) mean anything, so the scan
+// CSV column count: for each input line, report how many fields it holds
+// under the brief's scanner. A comma counts only while outside a
+// double-quoted section; a double-quote toggles the section, except that
+// inside a section a doubled double-quote consumes both and stays
+// inside. Only bytes 0x22 (") and 0x2C (,) mean anything, so the scan
 // works on raw bytes: multi-byte UTF-8, BOM, NUL and control characters
 // (including U+2028/U+2029, which Python's splitlines would split on)
-// never disturb a line. Lines end at LF only. A single pass over the
-// whole file, in one function, no per-line re-scanning.
+// never disturb a line. Lines end at LF only. Single pass over the whole
+// file, one function, no per-line re-scanning.
 
 const inputDirectory = process.env.MAKEFUN_INPUT_DIR || "/input";
 const outputDirectory = process.env.MAKEFUN_OUTPUT_DIR || "/output";
@@ -33,6 +33,15 @@ function flushLine() {
 }
 
 for (let i = 0; i < inputBytes.length; i++) {
+  // Fast-forward over runs of inert bytes (anything but LF, quote or
+  // comma): they only mark the line as non-empty. Equivalent to the
+  // byte-by-byte scan, just fewer iterations on inert-heavy files.
+  while (i < inputBytes.length) {
+    const b = inputBytes[i];
+    if (b === LF || b === QUOTE || b === COMMA) break;
+    i++;
+  }
+  if (i >= inputBytes.length) break;
   const byte = inputBytes[i];
   if (byte === LF) {
     flushLine();
